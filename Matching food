@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Healthy Food vs. Junk Food — Yummy Breakfast</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka & Nunito -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Tone.js for Sound Effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #fffdf7 0%, #f3efe6 100%);
+      color: #1f2933;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Plate styling */
+    .plate {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08), inset 0 0 0 12px rgba(255, 255, 255, 0.7);
+    }
+
+    .plate.drag-over {
+      transform: scale(1.03);
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.14), inset 0 0 0 12px rgba(255, 255, 255, 0.9);
+    }
+
+    .plate-healthy {
+      background: radial-gradient(circle, #f0fdf4 55%, #dcfce7 100%);
+      border: 6px solid #2a9d8f;
+    }
+
+    .plate-junk {
+      background: radial-gradient(circle, #fef2f2 55%, #fee2e2 100%);
+      border: 6px solid #e76f51;
+    }
+
+    /* Draggable Food Card */
+    .food-card {
+      cursor: grab;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      touch-action: none;
+    }
+
+    .food-card:hover {
+      transform: translateY(-4px) scale(1.03);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    .food-card:active {
+      cursor: grabbing;
+      transform: scale(0.97);
+    }
+
+    .food-card.selected {
+      border-color: #f4a261 !important;
+      box-shadow: 0 0 0 4px rgba(244, 162, 97, 0.45);
+      transform: scale(1.06);
+    }
+
+    /* Feedback animations */
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    .animate-shake {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    /* Custom button bubble effect */
+    .btn-bubble {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-bubble:hover {
+      transform: translateY(-2px);
+    }
+    .btn-bubble:active {
+      transform: translateY(1px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 md:p-6">
+
+  <!-- Header & Score Bar -->
+  <header class="w-full max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
+    <div class="text-center sm:text-left">
+      <p class="text-xs md:text-sm font-extrabold uppercase tracking-widest text-[#e76f51]">
+        Grade 6 English • Unit 2: Yummy Breakfast
+      </p>
+      <h1 class="text-2xl md:text-4xl font-bold text-[#1a2e25]">
+        Healthy Food vs. Junk Food
+      </h1>
+      <p class="text-sm md:text-base text-[#52606d] font-semibold">
+        Drag the food to the right plate (or tap a food, then tap a plate)!
+      </p>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <!-- Score Badge -->
+      <div class="bg-white border-2 border-[#e5e0d5] rounded-2xl px-4 py-2 shadow-sm flex items-center gap-2">
+        <i class="fa-solid fa-star text-[#f4a261] text-xl"></i>
+        <span class="font-display text-lg md:text-xl font-bold text-[#1a2e25]">
+          <span id="score">0</span> / <span id="total">0</span>
+        </span>
+      </div>
+
+      <!-- Sound Toggle -->
+      <button id="soundBtn" onclick="toggleSound()" class="btn-bubble bg-white border-2 border-[#e5e0d5] rounded-2xl px-4 py-2 shadow-sm text-[#2a9d8f] font-bold flex items-center gap-2" title="Toggle Audio">
+        <i id="soundIcon" class="fa-solid fa-volume-high text-lg"></i>
+        <span class="hidden sm:inline text-sm">Audio On</span>
+      </button>
+
+      <!-- Reset Button -->
+      <button onclick="resetGame()" class="btn-bubble bg-[#1a2e25] hover:bg-[#2a4539] text-white rounded-2xl px-4 py-2 shadow-md font-bold flex items-center gap-2 text-sm">
+        <i class="fa-solid fa-rotate-right"></i>
+        <span>Reset</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Message Box (No alert() used!) -->
+  <div id="feedbackBanner" class="h-10 flex items-center justify-center mb-3">
+    <p id="feedbackText" class="px-5 py-1.5 rounded-full text-sm md:text-base font-extrabold opacity-0 transition-opacity duration-200"></p>
+  </div>
+
+  <!-- Main Game Area: Two Plates -->
+  <main class="w-full max-w-6xl flex-1 flex flex-col gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      
+      <!-- Healthy Plate -->
+      <section
+        id="plate-healthy"
+        data-category="healthy"
+        class="plate plate-healthy rounded-3xl p-5 min-h-[260px] md:min-h-[300px] flex flex-col items-center cursor-pointer"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event, 'healthy')"
+        onclick="handlePlateClick('healthy')"
+      >
+        <div class="flex items-center gap-2 mb-3">
+          <i class="fa-solid fa-circle-check text-[#2a9d8f] text-2xl"></i>
+          <h2 class="text-xl md:text-2xl font-bold text-[#1f6e5c]">Healthy Food</h2>
+        </div>
+        <p class="text-xs font-bold uppercase tracking-wider text-[#2a9d8f] mb-4">Good for your body! 💪</p>
+        <div id="items-healthy" class="w-full flex flex-wrap justify-center gap-3"></div>
+      </section>
+
+      <!-- Junk Plate -->
+      <section
+        id="plate-junk"
+        data-category="junk"
+        class="plate plate-junk rounded-3xl p-5 min-h-[260px] md:min-h-[300px] flex flex-col items-center cursor-pointer"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event, 'junk')"
+        onclick="handlePlateClick('junk')"
+      >
+        <div class="flex items-center gap-2 mb-3">
+          <i class="fa-solid fa-circle-xmark text-[#e76f51] text-2xl"></i>
+          <h2 class="text-xl md:text-2xl font-bold text-[#c8553d]">Junk Food</h2>
+        </div>
+        <p class="text-xs font-bold uppercase tracking-wider text-[#e76f51] mb-4">Only sometimes! 🍔</p>
+        <div id="items-junk" class="w-full flex flex-wrap justify-center gap-3"></div>
+      </section>
+    </div>
+
+    <!-- Food Tray -->
+    <section class="w-full bg-white/80 backdrop-blur border-2 border-[#e5e0d5] rounded-3xl p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-display text-lg md:text-xl font-bold text-[#1a2e25]">
+          <i class="fa-solid fa-basket-shopping text-[#f4a261] mr-2"></i>Breakfast Basket
+        </h3>
+        <span id="remainingText" class="text-sm font-bold text-[#52606d]"></span>
+      </div>
+      <div id="food-tray" class="flex flex-wrap justify-center gap-3 min-h-[110px] items-center"></div>
+    </section>
+  </main>
+
+  <!-- Win Modal -->
+  <div id="winModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl border-4 border-[#2a9d8f] animate-pop">
+      <div class="text-6xl mb-3">🎉</div>
+      <h2 class="text-3xl font-bold text-[#1a2e25] mb-2">Awesome Job!</h2>
+      <p class="text-[#52606d] font-semibold mb-6">
+        You sorted all <span id="winTotal" class="font-extrabold text-[#2a9d8f]">12</span> breakfast foods correctly!
+      </p>
+      <button onclick="resetGame()" class="btn-bubble bg-[#2a9d8f] hover:bg-[#21867a] text-white font-bold text-lg px-8 py-3 rounded-2xl shadow-lg">
+        <i class="fa-solid fa-play mr-2"></i>Play Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // --- Food Dataset (Healthy vs. Junk) ---
+    const FOOD_ITEMS = [
+      { id: 'eggs', name: 'Boiled Eggs', emoji: '🥚', category: 'healthy' },
+      { id: 'tomatoes', name: 'Tomatoes', emoji: '🍅', category: 'healthy' },
+      { id: 'cucumber', name: 'Cucumber', emoji: '🥒', category: 'healthy' },
+      { id: 'olives', name: 'Olives', emoji: '🫒', category: 'healthy' },
+      { id: 'cheese', name: 'Cheese', emoji: '🧀', category: 'healthy' },
+      { id: 'honey', name: 'Honey', emoji: '🍯', category: 'healthy' },
+      { id: 'milk', name: 'Milk', emoji: '🥛', category: 'healthy' },
+      { id: 'sausages', name: 'Sausages', emoji: '🌭', category: 'junk' },
+      { id: 'pancakes', name: 'Pancakes', emoji: '🥞', category: 'junk' },
+      { id: 'chips', name: 'Chips', emoji: '🍟', category: 'junk' },
+      { id: 'soda', name: 'Soda', emoji: '🥤', category: 'junk' },
+      { id: 'donut', name: 'Donut', emoji: '🍩', category: 'junk' }
+    ];
+
+    let score = 0;
+    let remaining = FOOD_ITEMS.length;
+    let selectedFoodId = null;
+    let draggedFoodId = null;
+    let soundEnabled = true;
+    let synth = null;
+
+    function initAudio() {
+      if (!synth && typeof Tone !== 'undefined') {
+        synth = new Tone.Synth().toDestination();
+      }
+      if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+        Tone.start();
+      }
+    }
+
+    // --- Native English Speech Synthesis (Strict US Accent) ---
+    let usVoice = null;
+    let currentAudio = null;
+
+    function loadUSVoice() {
+      if (!('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices.length) return;
+
+      // Prefer well-known natural US English voices, then any en-US / en_US voice
+      usVoice =
+        voices.find(v => /en[-_]US/i.test(v.lang) && /Google US English|Samantha|Aria|Jenny|Guy|Zira|David/i.test(v.name)) ||
+        voices.find(v => /en[-_]US/i.test(v.lang)) ||
+        voices.find(v => /United States|US English/i.test(v.name)) ||
+        null;
+    }
+
+    if ('speechSynthesis' in window) {
+      loadUSVoice();
+      window.speechSynthesis.onvoiceschanged = loadUSVoice;
+    }
+
+    function speakWithWebSpeech(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        if (!usVoice) loadUSVoice();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US';
+        if (usVoice) {
+          utterance.voice = usVoice;
+        }
+        utterance.rate = 0.9;
+        utterance.pitch = 1.0;
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {}
+    }
+
+    function speakWord(text) {
+      if (!soundEnabled) return;
+
+      // Stop any currently playing audio
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      // Use online US English TTS audio first so browser/OS cannot fall back to British
+      try {
+        const ttsUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=en-US&client=tw-ob`;
+        const audio = new Audio(ttsUrl);
+        currentAudio = audio;
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {
+            // Fallback to Web Speech API (en-US) if offline or blocked
+            speakWithWebSpeech(text);
+          });
+        }
+      } catch (e) {
+        speakWithWebSpeech(text);
+      }
+    }
+
+    function playCorrectSound() {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const now = Tone.now();
+        synth.triggerAttackRelease('C5', '0.1', now);
+        synth.triggerAttackRelease('E5', '0.12', now + 0.08);
+        synth.triggerAttackRelease('G5', '0.18', now + 0.16);
+      } catch (e) {}
+    }
+
+    function playWrongSound() {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const now = Tone.now();
+        synth.triggerAttackRelease('A3', '0.12', now);
+        synth.triggerAttackRelease('F3', '0.2', now + 0.1);
+      } catch (e) {}
+    }
+
+    function playWinSound() {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const now = Tone.now();
+        synth.triggerAttackRelease('C5', '0.12', now);
+        synth.triggerAttackRelease('E5', '0.12', now + 0.12);
+        synth.triggerAttackRelease('G5', '0.12', now + 0.24);
+        synth.triggerAttackRelease('C6', '0.35', now + 0.36);
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const icon = document.getElementById('soundIcon');
+      const btn = document.getElementById('soundBtn');
+      if (soundEnabled) {
+        icon.className = 'fa-solid fa-volume-high text-lg';
+        btn.querySelector('span').textContent = 'Audio On';
+      } else {
+        icon.className = 'fa-solid fa-volume-xmark text-lg text-[#e76f51]';
+        btn.querySelector('span').textContent = 'Audio Off';
+      }
+    }
+
+    // --- Shuffle Utility ---
+    function shuffle(array) {
+      return array
+        .map(item => ({ item, sort: Math.random() }))
+        .sort((a, b) => a.sort - b.sort)
+        .map(({ item }) => item);
+    }
+
+    // --- Render Feedback Toast ---
+    let toastTimer = null;
+    function showFeedback(message, type) {
+      const el = document.getElementById('feedbackText');
+      el.textContent = message;
+      el.className = `px-5 py-1.5 rounded-full text-sm md:text-base font-extrabold transition-opacity duration-200 opacity-100 ${
+        type === 'success'
+          ? 'bg-[#dcfce7] text-[#1f6e5c] border border-[#2a9d8f]'
+          : 'bg-[#fee2e2] text-[#c8553d] border border-[#e76f51]'
+      }`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 1500);
+    }
+
+    // --- Create Food Card Element ---
+    function createFoodCard(food, isPlaced = false) {
+      const card = document.createElement('div');
+      card.id = `food-${food.id}`;
+      card.dataset.id = food.id;
+      card.dataset.category = food.category;
+
+      if (isPlaced) {
+        card.className =
+          'bg-white border-2 border-[#e5e0d5] rounded-2xl px-3 py-2 flex items-center gap-2 shadow-sm animate-pop cursor-pointer';
+        card.innerHTML = `
+          <span class="text-2xl">${food.emoji}</span>
+          <span class="font-bold text-sm text-[#1a2e25]">${food.name}</span>
+        `;
+        card.onclick = (e) => {
+          e.stopPropagation();
+          speakWord(food.name);
+        };
+        return card;
+      }
+
+      card.draggable = true;
+      card.className =
+        'food-card bg-white border-2 border-[#e5e0d5] rounded-2xl px-4 py-3 flex flex-col items-center justify-center w-28 md:w-32 shadow-sm';
+      card.innerHTML = `
+        <span class="text-4xl md:text-5xl mb-1 pointer-events-none">${food.emoji}</span>
+        <span class="font-bold text-xs md:text-sm text-[#1a2e25] text-center leading-tight pointer-events-none">${food.name}</span>
+      `;
+
+      // Drag Events
+      card.addEventListener('dragstart', (e) => {
+        draggedFoodId = food.id;
+        e.dataTransfer.setData('text/plain', food.id);
+        speakWord(food.name);
+        clearSelection();
+      });
+
+      // Click / Tap to select (great for Smartboards & Mobile)
+      card.addEventListener('click', () => {
+        speakWord(food.name);
+        if (selectedFoodId === food.id) {
+          clearSelection();
+        } else {
+          clearSelection();
+          selectedFoodId = food.id;
+          card.classList.add('selected');
+        }
+      });
+
+      return card;
+    }
+
+    function clearSelection() {
+      selectedFoodId = null;
+      document.querySelectorAll('.food-card.selected').forEach((el) => {
+        el.classList.remove('selected');
+      });
+    }
+
+    // --- Drag & Drop Handlers ---
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over');
+    }
+
+    function handleDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over');
+    }
+
+    function handleDrop(e, targetCategory) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      const foodId = e.dataTransfer.getData('text/plain') || draggedFoodId;
+      if (foodId) {
+        attemptSort(foodId, targetCategory);
+      }
+      draggedFoodId = null;
+    }
+
+    // --- Tap Plate Handler ---
+    function handlePlateClick(targetCategory) {
+      if (selectedFoodId) {
+        attemptSort(selectedFoodId, targetCategory);
+      }
+    }
+
+    // --- Core Sorting Logic ---
+    function attemptSort(foodId, targetCategory) {
+      const food = FOOD_ITEMS.find((f) => f.id === foodId);
+      const cardEl = document.getElementById(`food-${foodId}`);
+      const plateEl = document.getElementById(`plate-${targetCategory}`);
+      if (!food || !cardEl) return;
+
+      if (food.category === targetCategory) {
+        // Correct!
+        playCorrectSound();
+        showFeedback(`Great! ${food.name} is ${targetCategory === 'healthy' ? 'Healthy' : 'Junk'} Food!`, 'success');
+        
+        cardEl.remove();
+        clearSelection();
+
+        const targetContainer = document.getElementById(`items-${targetCategory}`);
+        targetContainer.appendChild(createFoodCard(food, true));
+
+        score++;
+        remaining--;
+        updateCounters();
+
+        if (remaining === 0) {
+          setTimeout(() => {
+            playWinSound();
+            document.getElementById('winTotal').textContent = FOOD_ITEMS.length;
+            const modal = document.getElementById('winModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+          }, 400);
+        }
+      } else {
+        // Wrong!
+        playWrongSound();
+        showFeedback(`Oops! Try the other plate for ${food.name}.`, 'error');
+        plateEl.classList.remove('animate-shake');
+        void plateEl.offsetWidth; // trigger reflow
+        plateEl.classList.add('animate-shake');
+      }
+    }
+
+    function updateCounters() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('total').textContent = FOOD_ITEMS.length;
+      document.getElementById('remainingText').textContent =
+        remaining > 0 ? `${remaining} left to sort` : 'All sorted! 🎉';
+    }
+
+    // --- Reset / Initialize Game ---
+    function resetGame() {
+      score = 0;
+      remaining = FOOD_ITEMS.length;
+      selectedFoodId = null;
+      draggedFoodId = null;
+
+      document.getElementById('items-healthy').innerHTML = '';
+      document.getElementById('items-junk').innerHTML = '';
+      document.getElementById('winModal').classList.add('hidden');
+      document.getElementById('winModal').classList.remove('flex');
+
+      const tray = document.getElementById('food-tray');
+      tray.innerHTML = '';
+      shuffle(FOOD_ITEMS).forEach((food) => {
+        tray.appendChild(createFoodCard(food, false));
+      });
+
+      updateCounters();
+    }
+
+    window.onload = function () {
+      resetGame();
+    };
+  </script>
+</body>
+</html>
