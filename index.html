@@ -232,6 +232,22 @@
       { id: 'donut', name: 'Donut', emoji: '🍩', category: 'junk' }
     ];
 
+    // --- US English pronunciation (IPA) shown on the cards ---
+    const IPA = {
+      eggs: '/bɔɪld ɛɡz/',
+      tomatoes: '/təˈmeɪtoʊz/',
+      cucumber: '/ˈkjuːkʌmbɚ/',
+      olives: '/ˈɑːlɪvz/',
+      cheese: '/tʃiːz/',
+      honey: '/ˈhʌni/',
+      milk: '/mɪlk/',
+      sausages: '/ˈsɔːsɪdʒɪz/',
+      pancakes: '/ˈpænkeɪks/',
+      chips: '/tʃɪps/',
+      soda: '/ˈsoʊdə/',
+      donut: '/ˈdoʊnʌt/'
+    };
+
     let score = 0;
     let remaining = FOOD_ITEMS.length;
     let selectedFoodId = null;
@@ -270,7 +286,7 @@
       window.speechSynthesis.onvoiceschanged = loadUSVoice;
     }
 
-    function speakWithWebSpeech(text) {
+    function speakWithWebSpeech(text, slow) {
       if (!('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
@@ -280,13 +296,13 @@
         if (usVoice) {
           utterance.voice = usVoice;
         }
-        utterance.rate = 0.9;
+        utterance.rate = slow ? 0.5 : 0.9;
         utterance.pitch = 1.0;
         window.speechSynthesis.speak(utterance);
       } catch (e) {}
     }
 
-    function speakWord(text) {
+    function speakWord(text, slow) {
       if (!soundEnabled) return;
 
       // Stop any currently playing audio
@@ -298,20 +314,30 @@
         window.speechSynthesis.cancel();
       }
 
-      // Use online US English TTS audio first so browser/OS cannot fall back to British
+      // 1) If the device has a US English voice, use it (most reliable)
+      if (!usVoice) loadUSVoice();
+      if (usVoice) {
+        speakWithWebSpeech(text, slow);
+        return;
+      }
+
+      // 2) Otherwise use online US English audio; if it fails, fall back to Web Speech (en-US)
+      let fellBack = false;
+      const fallback = () => {
+        if (fellBack) return;
+        fellBack = true;
+        speakWithWebSpeech(text, slow);
+      };
       try {
-        const ttsUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=en-US&client=tw-ob`;
+        const speed = slow ? '&ttsspeed=0.3' : '';
+        const ttsUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=en-US&client=tw-ob${speed}`;
         const audio = new Audio(ttsUrl);
         currentAudio = audio;
-        const playPromise = audio.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(() => {
-            // Fallback to Web Speech API (en-US) if offline or blocked
-            speakWithWebSpeech(text);
-          });
-        }
+        audio.onerror = fallback;
+        const p = audio.play();
+        if (p !== undefined) p.catch(fallback);
       } catch (e) {
-        speakWithWebSpeech(text);
+        fallback();
       }
     }
 
@@ -358,6 +384,8 @@
       } else {
         icon.className = 'fa-solid fa-volume-xmark text-lg text-[#e76f51]';
         btn.querySelector('span').textContent = 'Audio Off';
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
       }
     }
 
@@ -398,7 +426,10 @@
           'bg-white border-2 border-[#e5e0d5] rounded-2xl px-3 py-2 flex items-center gap-2 shadow-sm animate-pop cursor-pointer';
         card.innerHTML = `
           <span class="text-2xl">${food.emoji}</span>
-          <span class="font-bold text-sm text-[#1a2e25]">${food.name}</span>
+          <span class="flex flex-col leading-tight">
+            <span class="font-bold text-sm text-[#1a2e25]">${food.name}</span>
+            <span class="text-[11px] text-[#7b8794] font-semibold">${IPA[food.id] || ''}</span>
+          </span>
         `;
         card.onclick = (e) => {
           e.stopPropagation();
@@ -409,11 +440,19 @@
 
       card.draggable = true;
       card.className =
-        'food-card bg-white border-2 border-[#e5e0d5] rounded-2xl px-4 py-3 flex flex-col items-center justify-center w-28 md:w-32 shadow-sm';
+        'food-card relative bg-white border-2 border-[#e5e0d5] rounded-2xl px-4 py-3 flex flex-col items-center justify-center w-28 md:w-32 shadow-sm';
       card.innerHTML = `
         <span class="text-4xl md:text-5xl mb-1 pointer-events-none">${food.emoji}</span>
         <span class="font-bold text-xs md:text-sm text-[#1a2e25] text-center leading-tight pointer-events-none">${food.name}</span>
+        <span class="text-[11px] text-[#7b8794] font-semibold pointer-events-none">${IPA[food.id] || ''}</span>
+        <button type="button" class="slow-btn absolute top-1 right-1 text-base leading-none p-1 rounded-full hover:bg-[#f3efe6]" title="Listen slowly">🐢</button>
       `;
+
+      // Slow pronunciation button (does not select the card)
+      card.querySelector('.slow-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        speakWord(food.name, true);
+      });
 
       // Drag Events
       card.addEventListener('dragstart', (e) => {
